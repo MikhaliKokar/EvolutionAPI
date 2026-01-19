@@ -1,0 +1,59 @@
+version: '3'
+
+services:
+  evolution_api:
+    container_name: evolution_api
+    image: evoapicloud/evolution-api:latest
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      - AUTHENTICATION_API_KEY=429683C4C977415CAAFCCE10F7D57E11
+      - DATABASE_PROVIDER=postgresql
+      - DATABASE_CONNECTION_URI=postgresql://admin:password123@evolution_postgres:5432/evolution?schema=evolution_api
+      - SERVER_URL=http://localhost:8080
+      - CACHE_REDIS_ENABLED=true
+      - CACHE_REDIS_URI=redis://evolution_redis:6379/6
+    depends_on:
+      - evolution_postgres
+      - evolution_redis
+
+  evolution_frontend:
+    container_name: evolution_frontend
+    image: evoapicloud/evolution-manager:latest
+    restart: always
+    ports:
+      - "8081:80"
+    environment:
+      # На Windows контейнеры общаются по именам сервисов
+      - NEXT_PUBLIC_EVOLUTION_API_URL=http://localhost:8080
+      - NEXT_PUBLIC_EVOLUTION_API_KEY=429683C4C977415CAAFCCE10F7D57E11
+    # 👇 ВОТ ЭТА МАГИЯ, КОТОРАЯ ЛЕЧИТ БАГ АВТОМАТИЧЕСКИ 👇
+    entrypoint: /bin/sh
+    command: -c "sed -i 's/ must-revalidate//g' /etc/nginx/conf.d/nginx.conf && /start.sh"
+    depends_on:
+      - evolution_api
+
+  evolution_postgres:
+    container_name: evolution_postgres
+    image: postgres:15
+    restart: always
+    environment:
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=password123
+      - POSTGRES_DB=evolution
+    volumes:
+      - evolution_postgres_data:/var/lib/postgresql/data
+
+  evolution_redis:
+    container_name: evolution_redis
+    image: redis:latest
+    restart: always
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - evolution_redis_data:/data
+
+volumes:
+  evolution_instances:
+  evolution_postgres_data:
+  evolution_redis_data:
